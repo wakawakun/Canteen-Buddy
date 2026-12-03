@@ -45,3 +45,5 @@ Open https://wakawakun.github.io/canteen-buddy/ in a browser. On an iPad or iPho
 
 ## Run it yourself
 It is a single `index.html` file. Open it in a browser, or host it on GitHub Pages.
+
+The app icon uses the "circle-dollar-sign" outline from [Lucide](https://lucide.dev) (ISC licence, see `icons/LICENSE-lucide`).
