@@ -40,7 +40,7 @@ Egg, 0.60
 - Photos and PDFs cannot be read. Type or paste the text.
 
 ## Use it
-Open the published link in a browser. On an iPad or iPhone use Share, then "Add to Home Screen".
+Open https://wakawakun.github.io/canteen-buddy/ in a browser. On an iPad or iPhone use Share, then "Add to Home Screen".
 
 ## Run it yourself
 It is a single `index.html` file. Open it in a browser, or host it on GitHub Pages.
