@@ -12,6 +12,7 @@ A free practice app for children about to start Primary 1. They pick a stall, ch
 - Parents can use their own school's menu by typing it, pasting it or loading a text file.
 - Parents can set a small challenge, such as "Spend less than $3.00".
 - Works on phones and tablets, with a wider layout when a tablet is held sideways.
+- Has its own app icon when added to the Home Screen.
 
 ## Privacy
 There are no accounts. The wallet, purchases, challenge and menu are saved only in the browser on your own device and are never sent anywhere. The page counts visits with [GoatCounter](https://www.goatcounter.com), which records an anonymous page view with no cookies and no personal details. If a grown-up sends a suggestion from the Grown-ups page, only the text they type is sent to the maker through Google Forms.
