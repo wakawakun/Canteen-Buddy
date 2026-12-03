@@ -99,6 +99,7 @@ button.pc:disabled{opacity:.35;border-color:var(--line)}
 .fminus{position:absolute;right:8px;bottom:8px;width:48px;height:48px;border-radius:50%;border:2px solid var(--primary);background:var(--panel);font-size:26px;font-weight:700;line-height:1;padding:0}
 
 .btnrow{display:flex;flex-wrap:wrap;gap:8px}
+.preset{text-align:left;max-width:100%}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .upl{position:relative;display:inline-flex;align-items:center;cursor:pointer}
 .upl:focus-within{outline:3px solid var(--primary);outline-offset:2px}
@@ -730,7 +731,7 @@ details.allmenus>summary{cursor:pointer;font:600 22px var(--font-display);paddin
     var c = plan.challenge;
     return h('div', {class:'pcard'}, h('h3', null, 'Challenge for your child'),
       h('p', {class:'sub'}, 'Shows at the top of her stall screen with a read-aloud button. Pick one or write your own.'),
-      h('div', {class:'btnrow'}, PRESETS.map(function(t){ return h('button', {class:'btn', type:'button', onclick:function(){ var el = document.getElementById('chal-text'); if (el) el.value = t; }}, t); })),
+      h('div', {class:'btnrow'}, PRESETS.map(function(t){ return h('button', {class:'btn preset', type:'button', onclick:function(){ var el = document.getElementById('chal-text'); if (el) el.value = t; }}, t); })),
       h('textarea', {id:'chal-text', class:'ta', rows:'2', 'aria-label':'Challenge text'}, c ? c.text : ''),
       h('div', {class:'btnrow'},
         h('button', {class:'btn', type:'button', onclick:function(){
@@ -793,6 +794,32 @@ details.allmenus>summary{cursor:pointer;font:600 22px var(--font-display);paddin
       msg);
   }
 
+  // ---- suggestions: sent to a Google Form owned by the app's maker ----
+  var SUGGEST = {form:'', entry:''};   // form id from the form link, and entry id such as entry.123456789
+  var sugDraft = '', sugState = '';
+  function sendSuggestion(){
+    var text = sugDraft.trim();
+    if (text.length < 3) { sugState = 'short'; render(); return; }
+    sugState = 'sending'; render();
+    var body = new URLSearchParams(); body.append(SUGGEST.entry, text.slice(0, 1000));
+    fetch('https://docs.google.com/forms/d/e/' + SUGGEST.form + '/formResponse', {method:'POST', mode:'no-cors', body:body})
+      .then(function(){ sugState = 'sent'; sugDraft = ''; render(); })
+      .catch(function(){ sugState = 'error'; render(); });
+  }
+  function suggestPanel(){
+    if (!SUGGEST.form || !SUGGEST.entry) return null;
+    var area = h('textarea', {id:'sug-text', class:'ta', rows:'4', maxlength:'1000', 'aria-label':'Your suggestion', placeholder:'What would make Canteen Buddy better?',
+      oninput:function(e){ sugDraft = e.target.value; if (sugState === 'short' || sugState === 'sent' || sugState === 'error') sugState = ''; }}, sugDraft);
+    var note = sugState === 'sent' ? h('div', {class:'msg', role:'status'}, 'Thank you! Your suggestion was sent.')
+      : sugState === 'error' ? h('div', {class:'msg warn', role:'status'}, 'It could not be sent. Check your connection and try again.')
+      : sugState === 'short' ? h('div', {class:'msg warn', role:'status'}, 'Please write a little more before sending.') : null;
+    return h('div', {class:'pcard'}, h('h3', null, 'Suggestions'),
+      h('p', {class:'sub'}, 'Tell the maker how to make Canteen Buddy better. Please leave out names and personal details.'),
+      area,
+      h('div', {class:'btnrow'}, h('button', {class:'btn', type:'button', disabled:sugState === 'sending', onclick:sendSuggestion}, sugState === 'sending' ? 'Sending…' : 'Send suggestion')),
+      note);
+  }
+
   function grownView(){
     var slots = DEN.slice().reverse().map(function(d){
       var n = plan.wallet[d] || 0;
@@ -820,7 +847,8 @@ details.allmenus>summary{cursor:pointer;font:600 22px var(--font-display);paddin
         recs.length ? h('div', {class:'rtot'}, h('span', null, 'Spent'), h('span', null, money(spent))) : null,
         h('button', {class:'btn', type:'button', onclick:function(){ plan.trays = {}; plan.bought = []; plan.last = null; plan.step = 'stall'; plan.stall = ''; give = null; notice = null; save(); }}, 'Start a fresh recess (clears trays and the list above)')),
       h('section', {class:'section'}, h('h2', null, 'Before P1 starts'), h('div', {class:'tips'}, tips())),
-      h('p', {class:'note-foot'}, 'Privacy: the wallet, purchases and menu stay on this device. This page counts visits with GoatCounter, which sends one anonymous page-view note with no cookies and no personal details.')
+      suggestPanel(),
+      h('p', {class:'note-foot'}, 'Privacy: the wallet, purchases and menu stay on this device. This page counts visits with GoatCounter, which sends one anonymous page-view note with no cookies and no personal details.' + (SUGGEST.form ? ' If you send a suggestion, only the text you type is sent, to the maker through Google Forms.' : ''))
     ];
   }
 
