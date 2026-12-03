@@ -14,7 +14,7 @@ A free practice app for children about to start Primary 1. They pick a stall, ch
 - Works on phones and tablets, with a wider layout when a tablet is held sideways.
 
 ## Privacy
-There are no accounts. The wallet, purchases, challenge and menu are saved only in the browser on your own device and are never sent anywhere. The page counts visits with [GoatCounter](https://www.goatcounter.com), which records an anonymous page view with no cookies and no personal details.
+There are no accounts. The wallet, purchases, challenge and menu are saved only in the browser on your own device and are never sent anywhere. The page counts visits with [GoatCounter](https://www.goatcounter.com), which records an anonymous page view with no cookies and no personal details. If a grown-up sends a suggestion from the Grown-ups page, only the text they type is sent to the maker through Google Forms.
 
 ## Menu and prices
 Some items and prices may be reviewed in 2027. The built-in menu is in the `DEFAULT_MENUS` list near the top of the script in `index.html`.
