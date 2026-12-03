@@ -240,7 +240,7 @@ details.allmenus>summary{cursor:pointer;font:600 22px var(--font-display);paddin
   var TIPS = [
     ['t1','Decide how your child pays: POSB Smart Buddy, School Smart Card, Ez-Link or cash. Tap at the terminal in each stall and the bookshop. Cash is still accepted.'],
     ['t2','Give the exact amount for recess and teach her to wait for change.'],
-    ['t3','Pick two or three stalls she can order from on her own and practise ordering.'],
+    ['t3','Pick two or three stalls your child can order from on their own and practise ordering.'],
     ['t4','Practise the wipe-down after eating (taught in school too).']
   ];
   var ICONS = [
@@ -730,7 +730,7 @@ details.allmenus>summary{cursor:pointer;font:600 22px var(--font-display);paddin
   function challengePanel(){
     var c = plan.challenge;
     return h('div', {class:'pcard'}, h('h3', null, 'Challenge for your child'),
-      h('p', {class:'sub'}, 'Shows at the top of her stall screen with a read-aloud button. Pick one or write your own.'),
+      h('p', {class:'sub'}, 'Shows at the top of your child\'s stall screen with a read-aloud button. Pick one or write your own.'),
       h('div', {class:'btnrow'}, PRESETS.map(function(t){ return h('button', {class:'btn preset', type:'button', onclick:function(){ var el = document.getElementById('chal-text'); if (el) el.value = t; }}, t); })),
       h('textarea', {id:'chal-text', class:'ta', rows:'2', 'aria-label':'Challenge text'}, c ? c.text : ''),
       h('div', {class:'btnrow'},
