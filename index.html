@@ -1,0 +1,880 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Canteen Buddy</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Figtree:wght@400;500;600&display=swap">
+<style>
+/* Layout: header + wallet strip, then one screen at a time (stalls, food, pay, done). A sticky tray bar sits at the bottom on the food screen. Grown-ups get their own page. */
+:root{
+  --paper:#F3F5F9; --panel:#FFFFFF; --ink:#14203B; --muted:#58647F; --line:#DADFEA; --soft:#E9EDF5;
+  --primary:#1B2B52; --on-primary:#FFFFFF; --yellow:#F6C73B; --on-yellow:#2E2300;
+  --ok:#17724F; --bad:#B0331D; --okbg:#E3F3EA; --badbg:#FBE9E5;
+  --coin:#D3D8E2; --coin-edge:#9AA3B8; --coin-ink:#2B3345; --gold:#EBC85A; --gold-edge:#B8932B;
+  --n200:#8758C2; --n500:#2F8F57; --n1000:#CC4535;
+  --font-display:'Bricolage Grotesque',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --font-body:'Figtree',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --font-emoji:'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --paper:#0E1424; --panel:#161E34; --ink:#E9EDF7; --muted:#9AA6C2; --line:#283250; --soft:#1D2742;
+  --primary:#9DB8FF; --on-primary:#0E1424; --ok:#4CC49A; --bad:#FF8F78; --okbg:#143427; --badbg:#3A1E1A; color-scheme:dark;}}
+:root[data-theme="dark"]{
+  --paper:#0E1424; --panel:#161E34; --ink:#E9EDF7; --muted:#9AA6C2; --line:#283250; --soft:#1D2742;
+  --primary:#9DB8FF; --on-primary:#0E1424; --ok:#4CC49A; --bad:#FF8F78; --okbg:#143427; --badbg:#3A1E1A; color-scheme:dark;}
+
+*{box-sizing:border-box}
+body{background:var(--paper);color:var(--ink);font:17px/1.5 var(--font-body)}
+.wrap{max-width:880px;margin:0 auto;padding-block:20px 56px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:16px}
+.wrap.hasbar{padding-bottom:150px}
+h1,h2,h3,h4{font-family:var(--font-display);margin:0;text-wrap:balance;letter-spacing:-.01em}
+button{font:inherit;color:inherit;cursor:pointer}
+button:disabled{cursor:not-allowed}
+:focus-visible{outline:3px solid var(--primary);outline-offset:2px}
+.muted{color:var(--muted)}
+
+.hero{display:flex;gap:14px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+.hero .who{display:flex;gap:14px;align-items:center;min-width:0}
+.badge{background:var(--yellow);color:var(--on-yellow);border-radius:14px;padding:8px 14px;font:700 20px/1.1 var(--font-display)}
+.hero h1{font-size:28px;line-height:1.1}
+.guy{border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:6px 14px;font-weight:600;min-height:44px;font-size:15px}
+
+.steps{display:flex;gap:8px}
+.stp{flex:1;min-width:0;border:2px solid var(--line);background:var(--panel);border-radius:99px;min-height:50px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 4px;font-size:16px}
+.stp b{flex:none;width:26px;height:26px;border-radius:50%;background:var(--soft);display:grid;place-items:center;font:700 14px var(--font-display)}
+.stp.now{background:var(--primary);color:var(--on-primary);border-color:var(--primary)}
+.stp.now b{background:var(--on-primary);color:var(--primary)}
+.stp:disabled{opacity:.45}
+
+.pcard{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.pcard h3{font-size:20px}
+.q{font-size:26px;line-height:1.15}
+.sub{margin:0;color:var(--muted)}
+
+/* wallet strip */
+.wrow{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.wl{font:600 18px var(--font-display)}
+.wtot{font:700 34px var(--font-display);font-variant-numeric:tabular-nums}
+.pcs{display:flex;flex-wrap:wrap;gap:8px}
+.pc{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--paper);border-radius:14px;padding:6px 12px;min-height:56px;font:700 18px var(--font-display);font-variant-numeric:tabular-nums}
+button.pc{border-width:2px;border-color:var(--primary)}
+button.pc:disabled{opacity:.35;border-color:var(--line)}
+.rline{display:flex;justify-content:space-between;gap:10px;font-variant-numeric:tabular-nums}
+.msg{border-radius:12px;padding:10px 12px;background:var(--okbg);border:1px solid var(--ok)}
+.msg.warn{background:var(--badbg);border-color:var(--bad)}
+@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}
+.shake{animation:shake .5s}
+@media (prefers-reduced-motion:reduce){.shake{animation:none}}
+
+.coin{border-radius:50%;display:grid;place-items:center;font:700 12px var(--font-display);background:var(--coin);color:var(--coin-ink);border:3px solid var(--coin-edge);flex:none}
+.coin.c5{width:30px;height:30px}.coin.c10{width:32px;height:32px}.coin.c20{width:36px;height:36px}.coin.c50{width:40px;height:40px}
+.coin.c100{width:44px;height:44px;font-size:14px;background:var(--gold);border-color:var(--gold-edge)}
+.note{width:62px;height:34px;border-radius:6px;display:grid;place-items:center;color:#fff;font:700 15px var(--font-display);border:2px solid rgba(255,255,255,.55);flex:none}
+.note.n200{background:var(--n200)}.note.n500{background:var(--n500)}.note.n1000{background:var(--n1000)}
+
+.ic{flex:none;width:30px;height:30px;border-radius:9px;background:var(--soft);display:grid;place-items:center;font-size:18px;line-height:1;font-family:var(--font-emoji)}
+.ic.sm{width:26px;height:26px;border-radius:8px;font-size:15px}
+.ic.xl{width:54px;height:54px;border-radius:15px;font-size:32px}
+
+/* stalls */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.stile{position:relative;border:2px solid var(--line);background:var(--panel);border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:6px;align-items:flex-start;min-height:140px;text-align:left}
+.stile .no{font:700 24px var(--font-display)}
+.stile .ics{font-size:30px;line-height:1.1;font-family:var(--font-emoji)}
+.stile .nmx{color:var(--muted);font-size:15px;line-height:1.3}
+.trb{background:var(--primary);color:var(--on-primary);border-radius:99px;padding:2px 10px;font-weight:700;font-size:14px;font-variant-numeric:tabular-nums}
+
+/* food */
+.back{align-self:flex-start;border:2px solid var(--line);background:var(--panel);border-radius:12px;min-height:48px;padding:0 16px;font-weight:600}
+.fh{margin:6px 0 -2px;font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.ftile{position:relative;display:flex}
+.fmain{flex:1;min-width:0;border:2px solid var(--line);background:var(--panel);border-radius:18px;padding:12px;display:flex;flex-direction:column;gap:6px;align-items:flex-start;text-align:left;min-height:160px}
+.fmain.in{border-color:var(--primary);background:var(--soft);padding-bottom:64px}
+.fmain.off{border-style:dashed}
+.fmain.off .ic,.fmain.off .fname,.fmain.off .fprice{opacity:.4}
+.fname{font-weight:600;line-height:1.25;overflow-wrap:anywhere}
+.fprice{color:var(--muted);font-size:15px;font-variant-numeric:tabular-nums}
+.ftag{font-size:13px;font-weight:700;color:var(--bad)}
+.qb{position:absolute;bottom:10px;left:10px;background:var(--primary);color:var(--on-primary);border-radius:99px;min-width:34px;height:34px;padding:0 10px;display:grid;place-items:center;font:700 16px var(--font-display)}
+.fminus{position:absolute;right:8px;bottom:8px;width:48px;height:48px;border-radius:50%;border:2px solid var(--primary);background:var(--panel);font-size:26px;font-weight:700;line-height:1;padding:0}
+
+.btnrow{display:flex;flex-wrap:wrap;gap:8px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.upl{position:relative;display:inline-flex;align-items:center;cursor:pointer}
+.upl:focus-within{outline:3px solid var(--primary);outline-offset:2px}
+.fmt{font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;background:var(--soft);border-radius:12px;padding:10px;white-space:pre-wrap;overflow-x:auto;margin:6px 0}
+.skiplist{display:flex;flex-direction:column;gap:2px;font-size:14px;margin-top:6px;overflow-wrap:anywhere}
+details.how>summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.ta{width:100%;font:inherit;border:2px solid var(--line);background:var(--paper);color:var(--ink);border-radius:12px;padding:10px;resize:vertical}
+.spk{flex:none;width:44px;height:44px;border-radius:50%;border:2px solid var(--line);background:var(--panel);font-size:20px;line-height:1;padding:0;display:grid;place-items:center;font-family:var(--font-emoji)}
+.ftile .spk{position:absolute;top:8px;right:8px;width:42px;height:42px}
+.qrow{display:flex;gap:10px;align-items:center;justify-content:space-between}
+.qrow .q,.qrow h3{flex:1;min-width:0}
+.chal{border:2px dashed var(--primary);background:var(--panel);border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.chal.done{border-style:solid;border-color:var(--ok);background:var(--okbg)}
+.chal .ct{flex:1;min-width:0;font:600 20px/1.3 var(--font-display)}
+.mbtn{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;border:0;border-top:1px solid var(--line);background:none;padding:6px 0;text-align:left;min-height:52px}
+.mbtn .ln{display:flex;align-items:center;gap:10px;min-width:0}
+.mbtn .pr{flex:none;font-weight:600;font-variant-numeric:tabular-nums;color:var(--muted);text-align:right}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:20px;align-items:start}
+.cols .main{display:flex;flex-direction:column;gap:16px;min-width:0}
+.cols .side{display:flex;flex-direction:column;gap:14px;min-width:0;position:sticky;top:max(16px,env(safe-area-inset-top,0px));max-height:calc(100vh - 32px);overflow-y:auto}
+.narrow{max-width:720px;width:100%;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+@media (min-width:900px) and (orientation:landscape){
+  .wrap{max-width:1360px}
+  .steps{max-width:640px}
+  .grid{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
+  .menus{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+}
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--panel);border-top:2px solid var(--line);padding-top:10px;padding-bottom:calc(10px + env(safe-area-inset-bottom,0px));padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.bar-in{max-width:880px;margin:0 auto;display:flex;gap:12px;align-items:center;justify-content:space-between}
+.bar-l{display:flex;flex-direction:column;min-width:0}
+.bar-ics{font-size:24px;line-height:1.2;font-family:var(--font-emoji);overflow-wrap:anywhere}
+.bar-t{font:700 22px var(--font-display);font-variant-numeric:tabular-nums}
+.buy{border:0;border-radius:14px;background:var(--primary);color:var(--on-primary);font:700 20px var(--font-display);min-height:58px;padding:0 28px;flex:none}
+.buy.wide{width:100%}
+.buy:disabled{opacity:.4}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:6px 14px;font-weight:600;min-height:48px}
+
+/* pay */
+.tline{display:flex;align-items:center;gap:10px;justify-content:space-between;border-top:1px solid var(--line);padding-top:10px}
+.tline:first-of-type{border-top:0;padding-top:0}
+.tline .tn{display:flex;align-items:center;gap:10px;min-width:0;flex:1}
+.tline .tn span:last-child{overflow-wrap:anywhere}
+.stepper{display:inline-flex;align-items:center;gap:8px}
+.stepper b{min-width:2ch;text-align:center;font-variant-numeric:tabular-nums;font-size:20px}
+.step{width:48px;height:48px;border-radius:50%;border:2px solid var(--line);background:var(--panel);font-size:24px;font-weight:700;line-height:1;padding:0}
+.step.sm{width:40px;height:40px;font-size:22px}
+.step:disabled{opacity:.4}
+.rtot{display:flex;justify-content:space-between;align-items:baseline;border-top:2px solid var(--ink);padding-top:8px;font-family:var(--font-display);font-weight:700}
+.rtot span:last-child{font-size:32px;font-variant-numeric:tabular-nums}
+.sumbox{background:var(--soft);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:6px}
+.sumbox .big{font:700 26px var(--font-display);font-variant-numeric:tabular-nums}
+.sumbox.ok .big{color:var(--ok)}
+.sumbox.short .big{color:var(--bad)}
+.lbl{font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.empty{color:var(--muted)}
+
+/* size sheet */
+.scrim{position:fixed;inset:0;z-index:30;background:rgba(10,14,28,.55);display:flex;align-items:flex-end;justify-content:center}
+.sheet{width:100%;max-width:560px;background:var(--panel);border-radius:22px 22px 0 0;padding:20px max(16px,env(safe-area-inset-right,0px)) calc(20px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:12px}
+.sheet h3{font-size:24px}
+.opt{border:2px solid var(--primary);background:var(--panel);border-radius:16px;min-height:72px;padding:8px 16px;display:flex;justify-content:space-between;align-items:center;gap:12px;font:700 22px var(--font-display);font-variant-numeric:tabular-nums}
+.opt small{font:600 14px var(--font-body);color:var(--bad)}
+.opt:disabled{opacity:.45;border-style:dashed;border-color:var(--line)}
+
+/* done */
+.yum{font-size:34px}
+.celebrate{font-size:56px;line-height:1;font-family:var(--font-emoji)}
+
+/* grown-ups */
+.wgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.wslot{border:1px solid var(--line);border-radius:14px;padding:10px 6px;display:flex;flex-direction:column;align-items:center;gap:8px;background:var(--paper)}
+.wslot .tk{height:46px;display:grid;place-items:center}
+.receipt{border-top:1px solid var(--line);padding-top:8px;display:flex;flex-direction:column;gap:2px}
+.receipt:first-of-type{border-top:0;padding-top:0}
+.receipt h4{margin:0;font-size:15px}
+.section{display:flex;flex-direction:column;gap:8px}
+.section>h2{font-size:22px}
+.tips{background:var(--panel);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.tip{border-top:1px solid var(--line);display:grid;grid-template-columns:44px minmax(0,1fr);align-items:center;padding-right:12px}
+.tip:first-child{border-top:0}
+.tip.done .nm{color:var(--muted);text-decoration:line-through}
+.tip .nm{padding:8px 0;overflow-wrap:anywhere}
+.box{width:44px;height:44px;background:none;border:0;display:grid;place-items:center;padding:0}
+.box b{width:26px;height:26px;border:2px solid var(--muted);border-radius:8px;display:grid;place-items:center;transition:background .15s}
+.box svg{width:16px;height:16px;opacity:0}
+.box.on b{background:var(--primary);border-color:var(--primary)}
+.box.on svg{opacity:1;stroke:var(--on-primary)}
+.menus{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px;align-items:start}
+.stall{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.stall h3{font-size:17px}
+.stall h4{margin:8px 0 0;font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.mrow{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-top:1px solid var(--line)}
+.mrow .ln{display:flex;align-items:center;gap:8px;min-width:0}
+.mrow>span:last-child{flex:none;text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
+details.allmenus>summary{cursor:pointer;font:600 22px var(--font-display);padding:6px 2px}
+.note-foot{font-size:14px;color:var(--muted);margin:0}
+</style>
+
+<div class="wrap" id="wrap">
+  <header class="hero">
+    <div class="who">
+      <div class="badge" aria-hidden="true">Recess</div>
+      <h1>Canteen Buddy</h1>
+    </div>
+    <button class="guy" id="gu-btn" type="button">Grown-ups</button>
+  </header>
+  <div id="app" style="display:flex;flex-direction:column;gap:16px"></div>
+</div>
+<div id="bar"></div>
+<div id="sheet"></div>
+
+<script>
+(function(){
+  var DEFAULT_MENUS = [
+    {id:'s01', name:'Stall 1 · Cold drinks and fruits', groups:[{rows:[['Packet drinks','$0.70 to $1.00'],['HL/Meiji milk','$1.20'],['Yakult','$0.90'],['Yoghurt','$1.20'],['Fruits','$0.70 (S) to $1.20 (L)'],['Milo with ice','$1.00 (S) to $1.20 (L)'],['Milo without ice','$1.20 (S) to $1.40 (L)']]}]},
+    {id:'s02', name:'Stall 2 · Hot drinks and snacks', groups:[{rows:[['Burger','$1.90'],['Bun','$0.90'],['Sandwich','$0.90'],['Snacks','From $0.30'],['Hot Milo','$0.90'],['Coffee, with or without milk','$0.70'],['Tea, with or without milk','$0.70']]}]},
+    {id:'s03', name:'Stall 3 · Wanton and minced pork noodles', groups:[{rows:[['Wanton noodles','$2.00 to $2.50'],['Ala carte (add 5 wantons)','$1.50'],['Minced pork noodles','$2.00 to $2.50']]}]},
+    {id:'s04', name:'Stall 4 · Fish ball and prawn noodles', groups:[{rows:[['Fish ball noodles (soup or dry)','$2.00 to $2.50'],['Tom yum noodles','$2.00 to $2.50'],['Yong tau foo','$2.00 to $2.50'],['Lor mee','$2.00 to $2.50'],['Prawn noodles','$2.00 to $2.50']]}]},
+    {id:'s05', name:'Stall 5 · Fried noodles and laksa', groups:[{rows:[['Fried noodles','$2.00 to $2.50'],['Fried bee hoon','$2.00 to $2.50'],['Laksa','$2.00 to $2.50']]}]},
+    {id:'s06', name:'Stall 6 · Dim sum', groups:[{rows:[['Pau and dim sum','$0.90 to $1.50'],['Macaroni','$2.00'],['Mee siam','$2.00'],['Porridge','$1.90'],['Bakery items','From $1.00'],['Desserts','From $1.00'],['Jelly','$0.70']]}]},
+    {id:'s07', name:'Stall 7 · Mixed vegetable rice', groups:[{rows:[['Rice only','From $0.40'],['Vegetables only','$0.50 to $0.70'],['Meat or fish only','$0.80 to $1.00'],['Egg only','$0.60'],['Rice + egg','$1.00'],['Rice + 1 meat','$1.40'],['Rice + egg + 1 vegetable','$1.70'],['Rice + egg + 1 meat','$2.00'],['Rice + 2 meats','$2.20'],['Rice + egg + 1 vegetable + 1 meat','$2.20'],['Rice + egg + 2 meats','$2.70'],['Rice + 1 vegetable + 2 meats','$2.70']]}]},
+    {id:'s08', name:'Stall 8 · Chicken and char siew rice', groups:[{rows:[['Steamed chicken rice','$2.00 to $2.50'],['Soya chicken rice','$2.00 to $2.50'],['Grilled chicken rice','$2.00 to $2.50'],['Curry chicken rice','$2.00 to $2.50'],['Hong shao BBQ chicken rice','$2.00 to $2.50'],['Black pepper chicken rice','$2.00 to $2.50'],['Char siew rice','$2.00 to $2.50'],['Egg only','$0.60'],['Vegetables only','$0.50 to $0.70']]}]},
+    {id:'s09', name:'Stall 9 · Tze char noodles and rice', groups:[{rows:[['Egg hor fun with chicken','$2.00 (S) / $2.50 (L)'],['Egg hor fun with pork or fish','$2.50'],['Egg mui fan with chicken','$2.00 (S) / $2.50 (L)'],['Egg mui fan with pork or fish','$2.50'],['Fried rice','$2.00 (S) / $2.50 (L)'],['Fried bee hoon','$2.00 (S) / $2.50 (L)'],['Vegetarian fried bee hoon','$2.00 (S) / $2.50 (L)'],['Vegetarian pumpkin rice','$2.00 (S) / $2.50 (L)'],['Fusion fried rice','$2.50'],['Claypot-style bee tai mak','$2.50'],['Claypot-style chicken rice','$2.50'],['Special dark sauce pork rice','$2.50']]},{heading:'Add-ons',rows:[['Rice','$0.40'],['Egg','$0.60'],['Meat (chicken, pork or fish)','$1.00']]}]},
+    {id:'s10', name:'Stall 10 · Halal Western and Japanese', groups:[
+      {heading:'Pasta',rows:[['Fried spaghetti (plain)','$1.80'],['Spaghetti carbonara','$2.50'],['Spaghetti in creamy mushroom','$2.00'],['Spaghetti chicken bolognaise','$2.50'],['Spaghetti in tomato sauce with grilled fish or chicken cutlet','$2.50'],['Baked pasta','$2.50'],['Baked lasagne','$2.50'],['Mac n cheese','$2.00']]},
+      {heading:'Rice',rows:[['Baked rice','$2.50'],['Curry baked rice (Japanese style)','$2.50'],['Chicken pepper lunch rice','$2.50']]},
+      {heading:'Other mains',rows:[['Meatballs with mashed potatoes','$2.00']]},
+      {heading:'Soup and sides',rows:[['Soup of the day with garlic bread','$1.20'],['Mashed potatoes','$1.00'],['Corn cup','$1.00'],['Popcorn chicken (self-made)','$1.50'],['Tortilla or chicken wrap','$1.00'],['Salmon bake','$1.50']]},
+      {heading:'Pastries',rows:[['Breakfast set (pancake, patty, scrambled egg)','$2.50'],['Pizzas: chicken, pepperoni, curry or seafood (self-made)','$1.50'],['Shepherd\'s pie','$1.50']]},
+      {heading:'Japanese',rows:[['Sushi roll','$1.50'],['Yakitori stick','$0.80 each'],['Fried udon with chicken','$2.50'],['Ramen noodles with chicken','$2.50'],['Chawanmushi','$1.00']]}]}
+  ];
+  var STALL_ICONS = {
+    s01:['🥤','🍎','🥛'], s02:['☕','🍔','🥪'], s03:['🍜','🥟'],
+    s04:['🍜','🍲','🍤'], s05:['🍜','🍲'], s06:['🥟','🍮','🥐'],
+    s07:['🍚','🥬','🥚'], s08:['🍗','🍖','🍚'], s09:['🍳','🍛','🍚'],
+    s10:['🍝','🍕','🍣']
+  };
+  var TIPS = [
+    ['t1','Decide how your child pays: POSB Smart Buddy, School Smart Card, Ez-Link or cash. Tap at the terminal in each stall and the bookshop. Cash is still accepted.'],
+    ['t2','Give the exact amount for recess and teach her to wait for change.'],
+    ['t3','Pick two or three stalls she can order from on her own and practise ordering.'],
+    ['t4','Practise the wipe-down after eating (taught in school too).']
+  ];
+  var ICONS = [
+    [/ala carte|pau|dim sum/i,'🥟'],[/spaghetti|pasta|lasagne|macaroni/i,'🍝'],[/mac n cheese/i,'🧀'],
+    [/yakult|milk$/i,'🥛'],[/yoghurt|porridge/i,'🥣'],[/packet drinks/i,'🧃'],[/^fruits/i,'🍎'],
+    [/hot milo|coffee/i,'☕'],[/milo/i,'🥤'],[/^tea/i,'🍵'],[/burger/i,'🍔'],[/^bun$/i,'🍞'],[/sandwich/i,'🥪'],
+    [/popcorn/i,'🍗'],[/snacks/i,'🍿'],[/yong tau foo|soup|claypot/i,'🍲'],
+    [/noodles|lor mee|laksa|mee siam|bee hoon|hor fun|udon|ramen|bee tai mak/i,'🍜'],
+    [/bakery/i,'🥐'],[/dessert/i,'🍰'],[/jelly|chawanmushi/i,'🍮'],
+    [/pumpkin/i,'🎃'],[/mui fan|curry baked|pepper lunch/i,'🍛'],
+    [/char siew|pork rice/i,'🍖'],[/chicken rice|^meat/i,'🍗'],[/fried rice|baked rice|^rice/i,'🍚'],
+    [/^veg/i,'🥬'],[/^egg/i,'🥚'],[/meatballs/i,'🧆'],[/mashed/i,'🥔'],[/corn cup/i,'🌽'],[/wrap|tortilla/i,'🌯'],
+    [/salmon/i,'🐟'],[/breakfast/i,'🥞'],[/pizza/i,'🍕'],[/shepherd/i,'🥧'],[/sushi/i,'🍣'],[/yakitori/i,'🍢']
+  ];
+  // ---- custom menus: a grown-up types or loads a plain text menu ----
+  var PRICE_PART = /^(?:(from)\s+)?(?:(s|small|l|large)\s*)?\$?\s*(\d{1,3}(?:\.\d{1,2})?)(?:\s*(?:to|-|–|—)\s*\$?\s*(\d{1,3}(?:\.\d{1,2})?))?\s*(?:each)?$/i;
+  var MENU_LIMITS = {stalls:30, items:150, chars:100000};
+  function cents(x){ return Math.round(parseFloat(x) * 100); }
+  function fmtC(c){ return '$' + (c / 100).toFixed(2); }
+  function buildPrice(parts){
+    var sizes = [], plain = [], from = false, ok = true;
+    parts.forEach(function(p){
+      var m = PRICE_PART.exec(p); if (!m) { ok = false; return; }
+      if (m[1]) from = true;
+      var a = cents(m[3]), b = m[4] ? cents(m[4]) : null;
+      [a, b].forEach(function(c){ if (c != null && (c < 1 || c > 10000)) ok = false; });
+      if (m[2]) { if (b != null) ok = false; sizes.push({s:/^s/i.test(m[2]) ? 'S' : 'L', p:a}); }
+      else { if (plain.indexOf(a) < 0) plain.push(a); if (b != null && plain.indexOf(b) < 0) plain.push(b); }
+    });
+    if (!ok) return null;
+    if (sizes.length) {
+      if (plain.length || sizes.length > 2 || (sizes.length === 2 && sizes[0].s === sizes[1].s)) return null;
+      return sizes.map(function(z){ return fmtC(z.p) + ' (' + z.s + ')'; }).join(' / ');
+    }
+    if (!plain.length || plain.length > 6) return null;
+    return (from ? 'From ' : '') + plain.map(fmtC).join(plain.length === 2 ? ' to ' : ' / ');
+  }
+  function parseItemLine(line){
+    var parts = line.split(/\t|\||,/).map(function(p){ return p.trim().replace(/^"+|"+$/g, '').trim(); }).filter(function(p){ return p !== ''; });
+    var prices = [], i = parts.length - 1, name;
+    while (i > 0 && PRICE_PART.test(parts[i])) { prices.unshift(parts[i]); i--; }
+    if (!prices.length) {
+      var m = /^(.*\S)\s+(\$\d{1,3}(?:\.\d{1,2})?|\d{1,3}\.\d{1,2})$/.exec(parts.join(', '));
+      if (!m) return null;
+      name = m[1]; prices = [m[2]];
+    } else name = parts.slice(0, i + 1).join(', ');
+    name = name.replace(/[\s:\-–—]+$/, '');
+    var ps = buildPrice(prices);
+    if (!ps || !name) return null;
+    return [name.slice(0, 80), ps];
+  }
+  function parseMenu(text){
+    var stalls = [], skipped = [], cur = null, group = null, full = false;
+    function startStall(title){
+      if (stalls.length >= MENU_LIMITS.stalls) { full = true; return; }
+      var n = stalls.length + 1, name, mm = /^stall\s*(\d+)\s*[:\-–—·.]?\s*(.*)$/i.exec(title);
+      if (mm) name = 'Stall ' + mm[1] + ' · ' + (mm[2] || 'Menu'); else name = 'Stall ' + n + ' · ' + (title || 'Menu');
+      cur = {id:'u' + (n < 10 ? '0' : '') + n, name:name.slice(0, 70), groups:[], count:0};
+      group = {rows:[]}; cur.groups.push(group); stalls.push(cur);
+    }
+    String(text).slice(0, MENU_LIMITS.chars).replace(/^\uFEFF/, '').split(/\r?\n/).forEach(function(raw, ln){
+      var line = raw.trim(), m;
+      if (!line || full) return;
+      if ((m = /^##\s*(.*)$/.exec(line))) {
+        if (!cur) startStall('Menu');
+        if (cur) { group = {heading:m[1].slice(0, 50) || undefined, rows:[]}; cur.groups.push(group); }
+        return;
+      }
+      if ((m = /^#\s*(.*)$/.exec(line))) { startStall(m[1].trim()); return; }
+      if (!cur) startStall('Menu');
+      if (!cur) return;
+      var item = parseItemLine(line);
+      if (!item || cur.count >= MENU_LIMITS.items) { skipped.push({n:ln + 1, text:line.slice(0, 60)}); return; }
+      group.rows.push(item); cur.count++;
+    });
+    var menus = stalls.map(function(st){
+      return {id:st.id, name:st.name, groups:st.groups.filter(function(g){ return g.rows.length; })};
+    }).filter(function(st){ return st.groups.length; });
+    return {menus:menus, skipped:skipped};
+  }
+  function menuToText(menus){
+    var out = [];
+    menus.forEach(function(m, si){
+      if (si) out.push('');
+      out.push('# ' + m.name.replace(' · ', ': '));
+      m.groups.forEach(function(g){
+        if (g.heading) out.push('## ' + g.heading);
+        g.rows.forEach(function(r){
+          var p = String(r[1]), sizes = [], re = /\$(\d+\.\d+)\s*\((S|L)\)/g, mm, txt;
+          while ((mm = re.exec(p))) sizes.push(mm[2] + ' ' + mm[1]);
+          if (sizes.length) txt = sizes.join(', ');
+          else { var nums = p.match(/\d+\.\d+/g) || []; txt = (/^from/i.test(p) ? 'from ' : '') + (nums.length > 1 ? nums[0] + ' to ' + nums[1] : (nums[0] || '')); }
+          out.push(r[0] + ', ' + txt);
+        });
+      });
+    });
+    return out.join('\n');
+  }
+  function countFoods(menus){ return menus.reduce(function(s, m){ return s + m.groups.reduce(function(t, g){ return t + g.rows.length; }, 0); }, 0); }
+  var DEN = [1000, 500, 200, 100, 50, 20, 10, 5];
+  var CHECK = '<b><svg viewBox="0 0 16 16" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3.2L13 4.5"/></svg></b>';
+
+  function h(tag, attrs){
+    var e = document.createElement(tag), a = attrs || {};
+    Object.keys(a).forEach(function(k){
+      var v = a[k]; if (v == null || v === false) return;
+      if (k === 'class') e.className = v;
+      else if (k.indexOf('on') === 0) e.addEventListener(k.slice(2), v);
+      else e.setAttribute(k, v === true ? '' : v);
+    });
+    Array.prototype.slice.call(arguments, 2).forEach(function add(c){
+      if (c == null || c === false) return;
+      if (Array.isArray(c)) { c.forEach(add); return; }
+      e.append(c.nodeType ? c : document.createTextNode(String(c)));
+    });
+    return e;
+  }
+
+  // ---- state (money is kept in cents) ----
+  var plan = {step:'stall', stall:'', wallet:{200:1, 100:1}, trays:{}, bought:[], last:null, tips:{}};
+  try {
+    var pj = JSON.parse(localStorage.getItem('canteen.v3') || 'null');
+    if (pj && typeof pj === 'object') plan = Object.assign(plan, pj);
+    else {
+      var old = JSON.parse(localStorage.getItem('canteen.v2') || localStorage.getItem('canteen.plan') || 'null');
+      if (old && old.tips && typeof old.tips === 'object') plan.tips = old.tips;
+    }
+  } catch(e) {}
+  if (typeof plan.menuText !== 'string') plan.menuText = '';
+  var MENUS = DEFAULT_MENUS;
+  if (plan.menuText) { var pm = parseMenu(plan.menuText); if (pm.menus.length) MENUS = pm.menus; else plan.menuText = ''; }
+  if (!plan.wallet || typeof plan.wallet !== 'object') plan.wallet = {};
+  DEN.forEach(function(d){ var n = Math.floor(Number(plan.wallet[d])); plan.wallet[d] = isFinite(n) && n > 0 ? Math.min(n, 99) : 0; });
+  if (!plan.trays || typeof plan.trays !== 'object') plan.trays = {};
+  if (!Array.isArray(plan.bought)) plan.bought = [];
+  if (!plan.tips || typeof plan.tips !== 'object') plan.tips = {};
+  if (!MENUS.some(function(m){ return m.id === plan.stall; })) { plan.stall = ''; }
+  if ((plan.step === 'food' || plan.step === 'pay') && !plan.stall) plan.step = 'stall';
+  if (plan.step === 'pay' && !Object.keys(plan.trays[plan.stall] || {}).length) plan.step = 'food';
+  if (plan.step === 'done' && !plan.last) plan.step = 'stall';
+  if (['stall', 'food', 'pay', 'done', 'menus'].indexOf(plan.step) < 0) plan.step = 'stall';
+  if (plan.challenge && typeof plan.challenge.text !== 'string') plan.challenge = null;
+
+  var gu = false, notice = null, shake = false, sheet = null, give = null, menuMsg = null, menuDraft = null;
+  var mq = window.matchMedia ? window.matchMedia('(min-width: 900px) and (orientation: landscape)') : null;
+  function isWide(){ return !!(mq && mq.matches); }
+
+  function save(){ try { localStorage.setItem('canteen.v3', JSON.stringify(plan)); } catch(e) {} render(); }
+  function go(){ save(); try { window.scrollTo(0, 0); } catch(e) {} }
+
+  // ---- helpers ----
+  function money(c){ return '$' + (c / 100).toFixed(2); }
+  function denomLabel(c){ return c >= 100 ? '$' + (c / 100) : c + 'c'; }
+  function denomEl(c){ return h('span', {class:(c >= 200 ? 'note n' : 'coin c') + c, 'aria-hidden':'true'}, denomLabel(c)); }
+  function iconFor(name){
+    for (var i = 0; i < ICONS.length; i++) if (ICONS[i][0].test(name)) return ICONS[i][1];
+    return '🍽️';
+  }
+  function ic(name, cls){ return h('span', {class:'ic' + (cls ? ' ' + cls : ''), 'aria-hidden':'true'}, iconFor(name)); }
+  function stallIcons(m){
+    if (STALL_ICONS[m.id]) return STALL_ICONS[m.id];
+    var out = [];
+    m.groups.forEach(function(g){ g.rows.forEach(function(r){ var i = iconFor(r[0]); if (out.length < 3 && out.indexOf(i) < 0) out.push(i); }); });
+    return out.length ? out : ['🍽️'];
+  }
+  function stallNo(m){ return m.name.split(' · ')[0]; }
+  function stallDesc(m){ return m.name.split(' · ')[1]; }
+  function curStall(){ return MENUS.find(function(s){ return s.id === plan.stall; }) || MENUS[0]; }
+  function optionsFor(s){
+    var out = [], re = /\$(\d+\.\d+)\s*\((S|L)\)/g, m;
+    while ((m = re.exec(s))) out.push({p:Math.round(parseFloat(m[1]) * 100), label:m[2] === 'S' ? 'Small' : 'Large'});
+    if (out.length) return out;
+    var seen = [];
+    (String(s).match(/\d+\.\d+/g) || []).forEach(function(x){ var c = Math.round(parseFloat(x) * 100); if (seen.indexOf(c) < 0) seen.push(c); });
+    return seen.sort(function(a, b){ return a - b; }).map(function(c){ return {p:c, label:''}; });
+  }
+  function stepper(val, onMinus, onPlus, label, plusOff, cls){
+    return h('span', {class:'stepper'},
+      h('button', {class:'step ' + (cls || ''), type:'button', 'aria-label':'One less ' + label, disabled:val <= 0, onclick:onMinus}, '−'),
+      h('b', null, String(val)),
+      h('button', {class:'step ' + (cls || ''), type:'button', 'aria-label':'One more ' + label, disabled:plusOff, onclick:onPlus}, '+'));
+  }
+
+  function walletTotal(){ return DEN.reduce(function(t, d){ return t + d * (plan.wallet[d] || 0); }, 0); }
+  function trayTotal(id){ var t = plan.trays[id] || {}; return Object.keys(t).reduce(function(s, k){ return s + t[k].q * t[k].p; }, 0); }
+  function pendingTotal(){ return MENUS.reduce(function(s, m){ return s + trayTotal(m.id); }, 0); }
+  function remaining(){ return walletTotal() - pendingTotal(); }
+  function sumPieces(o){ return DEN.reduce(function(t, d){ return t + d * (o[d] || 0); }, 0); }
+
+  function addItem(stallId, itemKey, name, opt){
+    var t = plan.trays[stallId] = plan.trays[stallId] || {}, k = itemKey + '@' + opt.p;
+    if (t[k]) t[k].q = Math.min(9, t[k].q + 1); else t[k] = {q:1, p:opt.p, name:name, label:opt.label, ik:itemKey};
+  }
+  function removeKey(stallId, k){
+    var t = plan.trays[stallId]; if (!t || !t[k]) return;
+    t[k].q--; if (t[k].q <= 0) delete t[k];
+    if (!Object.keys(t).length) delete plan.trays[stallId];
+  }
+  function qtyOf(stallId, itemKey){
+    var t = plan.trays[stallId] || {};
+    return Object.keys(t).reduce(function(s, k){ return s + (t[k].ik === itemKey ? t[k].q : 0); }, 0);
+  }
+  function lastKeyOf(stallId, itemKey){
+    var t = plan.trays[stallId] || {}, keys = Object.keys(t).filter(function(k){ return t[k].ik === itemKey; });
+    return keys.length ? keys[keys.length - 1] : null;
+  }
+  function block(text){ notice = text || 'That costs more than the money you have left.'; shake = true; render(); shake = false; }
+
+  var canSpeak = typeof window.speechSynthesis !== 'undefined' && typeof window.SpeechSynthesisUtterance !== 'undefined';
+  function spokenPrice(s){
+    return String(s).replace(/\$(\d+)\.(\d\d)/g, function(_, d, c){
+      var D = parseInt(d, 10), C = parseInt(c, 10), out = [];
+      if (D) out.push(D + (D === 1 ? ' dollar' : ' dollars'));
+      if (C) out.push(C + ' cents');
+      return out.join(' and ') || '0 dollars';
+    });
+  }
+  function spokenName(s){ return String(s).replace(/\+/g, ' plus ').replace(/\//g, ' or ').replace(/\(S\)/g, 'small').replace(/\(L\)/g, 'large'); }
+  function say(text){
+    if (!canSpeak) return;
+    try { var u = new SpeechSynthesisUtterance(text); u.rate = 0.85; u.lang = 'en-GB'; window.speechSynthesis.cancel(); window.speechSynthesis.speak(u); } catch(e) {}
+  }
+  function spk(text){
+    if (!canSpeak) return null;
+    return h('button', {class:'spk', type:'button', 'aria-label':'Read aloud', onclick:function(e){ e.stopPropagation(); say(text); }}, '🔊');
+  }
+
+  // Pick the coins to hand over: the smallest amount that covers the bill, using the fewest pieces.
+  function suggest(bill){
+    var B = Math.ceil(bill / 5), cap = B + 200, dp = [], s;
+    for (s = 0; s <= cap; s++) dp.push(null);
+    dp[0] = {n:0, c:{}};
+    DEN.forEach(function(d){
+      var du = d / 5, copies = plan.wallet[d] || 0;
+      for (var i = 0; i < copies; i++) {
+        for (s = cap; s >= du; s--) {
+          var prev = dp[s - du];
+          if (prev && (!dp[s] || prev.n + 1 < dp[s].n)) {
+            var c = Object.assign({}, prev.c); c[d] = (c[d] || 0) + 1;
+            dp[s] = {n:prev.n + 1, c:c};
+          }
+        }
+      }
+    });
+    for (s = B; s <= cap; s++) if (dp[s]) return dp[s].c;
+    return null;
+  }
+  function makeChange(c){
+    var out = {};
+    DEN.forEach(function(d){ var n = Math.floor(c / d); if (n) { out[d] = n; c -= n * d; } });
+    return out;
+  }
+  function piecesRow(o, extra){
+    var parts = [];
+    DEN.forEach(function(d){ if (o[d]) parts.push(h('span', {class:'pc'}, denomEl(d), '×' + o[d])); });
+    return parts;
+  }
+
+  function doPay(m){
+    var bill = trayTotal(m.id), t = plan.trays[m.id] || {};
+    var g = give || {}, gt = sumPieces(g);
+    if (!bill || gt < bill) return;
+    var chg = makeChange(gt - bill);
+    DEN.forEach(function(d){ plan.wallet[d] = Math.max(0, (plan.wallet[d] || 0) - (g[d] || 0)) + (chg[d] || 0); });
+    var rec = {stall:m.name, total:bill, given:gt, change:gt - bill, chg:chg,
+      items:Object.keys(t).map(function(k){ return {q:t[k].q, p:t[k].p, name:t[k].name, label:t[k].label}; })};
+    plan.bought.push(rec);
+    plan.last = rec;
+    delete plan.trays[m.id];
+    give = null; notice = null; plan.step = 'done';
+    go();
+  }
+
+  // ---- views ----
+  function stripView(){
+    var total = walletTotal(), pend = pendingTotal(), w = {};
+    DEN.forEach(function(d){ w[d] = plan.wallet[d] || 0; });
+    var pcs = piecesRow(w);
+    return h('section', {class:'pcard' + (shake ? ' shake' : ''), 'aria-label':'My money'},
+      h('div', {class:'wrow'}, h('span', {class:'wl'}, 'My money'), h('b', {class:'wtot'}, money(total))),
+      pcs.length ? h('div', {class:'pcs'}, pcs) : h('div', {class:'msg warn'}, 'Your wallet is empty. Ask a grown-up to put money in it.'),
+      pend > 0 ? h('div', {class:'rline'}, h('span', {class:'muted'}, 'Left after my trays'), h('b', null, money(total - pend))) : null,
+      notice ? h('div', {class:'msg warn', role:'status'}, notice) : null);
+  }
+
+  function stepsView(){
+    var steps = [['stall', 'Stalls', true], ['food', 'Food', !!plan.stall], ['pay', 'Pay', !!plan.stall && Object.keys(plan.trays[plan.stall] || {}).length > 0]];
+    return h('nav', {class:'steps', 'aria-label':'Steps'}, steps.map(function(s, i){
+      return h('button', {class:'stp' + (plan.step === s[0] ? ' now' : ''), type:'button', disabled:!s[2], 'aria-current':plan.step === s[0] ? 'step' : null,
+        onclick:function(){ if (s[0] === 'pay') give = null; plan.step = s[0]; notice = null; go(); }}, h('b', null, String(i + 1)), s[1]);
+    }).concat([h('button', {class:'stp' + (plan.step === 'menus' ? ' now' : ''), type:'button', 'aria-current':plan.step === 'menus' ? 'step' : null,
+      onclick:function(){ plan.step = 'menus'; notice = null; sheet = null; go(); }}, h('span', {'aria-hidden':'true'}, '📋'), 'Menus')]));
+  }
+
+  function challengeCard(){
+    var c = plan.challenge;
+    return h('div', {class:'chal' + (c.done ? ' done' : '')},
+      h('div', {class:'lbl'}, c.done ? 'Challenge done' : 'Your challenge'),
+      h('div', {class:'qrow'}, h('div', {class:'ct'}, c.text), spk('Your challenge. ' + spokenPrice(c.text))),
+      h('button', {class:'btn', type:'button', onclick:function(){ c.done = !c.done; save(); }}, c.done ? '⭐ Done! Tap to undo' : 'I did it!'));
+  }
+
+  function stallScreen(){
+    var tiles = MENUS.map(function(m){
+      var n = Object.keys(plan.trays[m.id] || {}).length;
+      return h('button', {class:'stile', type:'button', onclick:function(){ plan.stall = m.id; plan.step = 'food'; notice = null; go(); }},
+        h('span', {class:'no'}, stallNo(m)),
+        h('span', {class:'ics', 'aria-hidden':'true'}, stallIcons(m).join(' ')),
+        h('span', {class:'nmx'}, stallDesc(m)),
+        n ? h('span', {class:'trb'}, 'Tray ' + money(trayTotal(m.id))) : null);
+    });
+    var out = [];
+    if (plan.challenge && plan.challenge.text) out.push(challengeCard());
+    out.push(h('div', {class:'qrow'}, h('h2', {class:'q'}, 'Where do you want to go?'), spk('Where do you want to go? Tap a stall.')));
+    out.push(h('div', {class:'grid'}, tiles));
+    return out;
+  }
+
+  function tapFood(m, itemKey, r){
+    var opts = optionsFor(r[1]), rem = remaining();
+    if (!opts.length) return;
+    if (opts[0].p > rem) return block();
+    if (opts.length > 1) { sheet = {stallId:m.id, itemKey:itemKey, name:r[0], opts:opts}; render(); return; }
+    if (qtyOf(m.id, itemKey) >= 9) return;
+    addItem(m.id, itemKey, r[0], opts[0]); notice = null; save();
+  }
+
+  function foodScreen(){
+    var m = curStall(), rem = remaining(), out = [];
+    out.push(h('button', {class:'back', type:'button', onclick:function(){ plan.step = 'stall'; notice = null; go(); }}, '← Other stalls'));
+    out.push(h('div', {class:'qrow'}, h('h2', {class:'q'}, stallNo(m) + ' · ' + stallDesc(m)), spk(spokenName(stallNo(m) + '. ' + stallDesc(m) + '. Tap the food you want.'))));
+    m.groups.forEach(function(g, gi){
+      if (g.heading) out.push(h('div', {class:'fh'}, g.heading));
+      out.push(h('div', {class:'grid'}, g.rows.map(function(r, ri){
+        var itemKey = m.id + '|' + gi + '-' + ri, q = qtyOf(m.id, itemKey), opts = optionsFor(r[1]);
+        var off = !q && opts.length && opts[0].p > rem;
+        return h('div', {class:'ftile'},
+          h('button', {class:'fmain' + (q ? ' in' : '') + (off ? ' off' : ''), type:'button',
+            'aria-label':r[0] + ', ' + r[1] + (off ? ', not enough money' : '') + (q ? ', ' + q + ' on tray' : ''),
+            onclick:function(){ tapFood(m, itemKey, r); }},
+            ic(r[0], 'xl'), h('span', {class:'fname'}, r[0]), h('span', {class:'fprice'}, r[1]),
+            off ? h('span', {class:'ftag'}, 'Not enough money') : null),
+          spk(spokenName(r[0]) + '. ' + spokenPrice(r[1])),
+          q ? h('span', {class:'qb', 'aria-hidden':'true'}, '×' + q) : null,
+          q ? h('button', {class:'fminus', type:'button', 'aria-label':'Take one ' + r[0] + ' off the tray', onclick:function(){
+            var k = lastKeyOf(m.id, itemKey); if (k) removeKey(m.id, k); notice = null; save(); }}, '−') : null);
+      })));
+    });
+    return out;
+  }
+
+  function payScreen(){
+    var m = curStall(), t = plan.trays[m.id] || {}, keys = Object.keys(t), bill = trayTotal(m.id), rem = remaining();
+    if (give === null) give = suggest(bill) || {};
+    DEN.forEach(function(d){ if ((give[d] || 0) > (plan.wallet[d] || 0)) give[d] = plan.wallet[d] || 0; });
+    var gt = sumPieces(give), diff = gt - bill, enough = bill > 0 && gt >= bill;
+
+    var lines = keys.map(function(k){
+      var it = t[k];
+      return h('div', {class:'tline'},
+        h('span', {class:'tn'}, ic(it.name), h('span', null, it.name + (it.label ? ' (' + it.label + ')' : '') + ' · ' + money(it.p))),
+        stepper(it.q, function(){ removeKey(m.id, k); give = null; if (!plan.trays[m.id]) plan.step = 'food'; save(); },
+          function(){ it.q = Math.min(9, it.q + 1); give = null; save(); }, it.name, it.q >= 9 || it.p > rem, 'sm'));
+    });
+
+    var mine = DEN.filter(function(d){ return (plan.wallet[d] || 0) > 0; }).map(function(d){
+      var left = (plan.wallet[d] || 0) - (give[d] || 0);
+      return h('button', {class:'pc', type:'button', disabled:left <= 0, 'aria-label':'Give ' + denomLabel(d) + ', ' + left + ' left in wallet',
+        onclick:function(){ give[d] = (give[d] || 0) + 1; render(); }}, denomEl(d), '×' + left);
+    });
+    var given = DEN.filter(function(d){ return (give[d] || 0) > 0; }).map(function(d){
+      return h('button', {class:'pc', type:'button', 'aria-label':'Take back ' + denomLabel(d),
+        onclick:function(){ give[d] = Math.max(0, (give[d] || 0) - 1); render(); }}, denomEl(d), '×' + give[d]);
+    });
+
+    var box;
+    if (bill > walletTotal()) box = h('div', {class:'sumbox short'}, h('div', null, 'You do not have enough money for this tray.'), h('div', null, 'Take something off the tray.'));
+    else if (!enough) box = h('div', {class:'sumbox short'}, h('div', null, 'Give a little more'), h('div', {class:'big'}, 'Need ' + money(bill - gt) + ' more'));
+    else if (diff === 0) box = h('div', {class:'sumbox ok'}, h('div', null, 'Exact money'), h('div', {class:'big'}, 'No change'));
+    else box = h('div', {class:'sumbox ok'}, h('div', null, 'Wait for your change'), h('div', {class:'big'}, money(diff)), h('div', {class:'pcs'}, piecesRow(makeChange(diff))));
+
+    return [
+      h('button', {class:'back', type:'button', onclick:function(){ plan.step = 'food'; go(); }}, '← Add more food'),
+      h('div', {class:'pcard'}, h('h3', null, 'My tray · ' + stallNo(m)), lines,
+        h('div', {class:'rtot'}, h('span', null, 'Pay'), h('span', null, money(bill)))),
+      h('div', {class:'pcard'}, h('div', {class:'qrow'}, h('h3', null, 'Give the stall your money'),
+          spk('You pay ' + spokenPrice(money(bill)) + '. You give ' + spokenPrice(money(gt)) + '. ' + (!enough ? 'Give a little more.' : diff === 0 ? 'That is the exact money.' : 'Wait for your change of ' + spokenPrice(money(diff)) + '.'))),
+        h('p', {class:'sub'}, 'Tap money in your wallet to hand it over. Tap money in the tray to take it back.'),
+        h('div', {class:'lbl'}, 'In my wallet'),
+        mine.length ? h('div', {class:'pcs'}, mine) : h('div', {class:'empty'}, 'Nothing left in your wallet.'),
+        h('div', {class:'lbl'}, 'I give  ' + money(gt)),
+        given.length ? h('div', {class:'pcs'}, given) : h('div', {class:'empty'}, 'You have not given any money yet.'),
+        box,
+        h('button', {class:'buy wide', type:'button', disabled:!enough || bill > walletTotal(), onclick:function(){ doPay(m); }}, enough ? 'Pay ' + money(bill) : 'Pay'),
+        h('button', {class:'btn', type:'button', onclick:function(){ give = null; render(); }}, 'Pick the money for me'))
+    ];
+  }
+
+  function doneScreen(){
+    var L = plan.last || {items:[], chg:{}, total:0, change:0};
+    var other = MENUS.filter(function(m){ return Object.keys(plan.trays[m.id] || {}).length; });
+    return [
+      h('div', {class:'pcard'},
+        h('div', {class:'celebrate', 'aria-hidden':'true'}, '🎉'),
+        h('div', {class:'qrow'}, h('h2', {class:'yum'}, 'Yum! You bought food.'),
+          spk('Yum! You bought food. You paid ' + spokenPrice(money(L.total)) + '.' + (L.change ? ' Your change is ' + spokenPrice(money(L.change)) + '.' : ' Exact money, no change.'))),
+        h('div', null, L.items.map(function(i){
+          return h('div', {class:'tline'}, h('span', {class:'tn'}, ic(i.name), h('span', null, i.q + ' × ' + i.name + (i.label ? ' (' + i.label + ')' : ''))), h('span', null, money(i.q * i.p)));
+        })),
+        h('div', {class:'rtot'}, h('span', null, 'You paid'), h('span', null, money(L.total))),
+        L.change > 0 ? h('div', {class:'sumbox ok'}, h('div', null, 'Your change'), h('div', {class:'big'}, money(L.change)), h('div', {class:'pcs'}, piecesRow(L.chg || {}))) : h('div', {class:'sumbox ok'}, h('div', null, 'Exact money. No change.'))),
+      other.length ? h('div', {class:'msg'}, 'You still have food on the tray at ' + other.map(stallNo).join(', ') + '.') : null,
+      h('button', {class:'buy wide', type:'button', onclick:function(){ plan.step = 'stall'; go(); }}, 'Go to another stall')
+    ];
+  }
+
+  function trayPanel(){
+    var order = MENUS.filter(function(m){ return Object.keys(plan.trays[m.id] || {}).length; });
+    order.sort(function(a, b){ return (a.id === plan.stall ? -1 : 0) - (b.id === plan.stall ? -1 : 0); });
+    if (!order.length) return [h('div', {class:'pcard'}, h('h3', null, 'My tray'), h('div', {class:'empty'}, 'Nothing here yet. Tap food to put it on your tray.'))];
+    var rem = remaining();
+    return order.map(function(m){
+      var t = plan.trays[m.id], keys = Object.keys(t);
+      return h('div', {class:'pcard'},
+        h('div', {class:'qrow'}, h('h3', null, 'Tray · ' + stallNo(m)),
+          m.id === plan.stall ? null : h('button', {class:'btn', type:'button', onclick:function(){ plan.stall = m.id; plan.step = 'food'; notice = null; go(); }}, 'Go there')),
+        keys.map(function(k){
+          var it = t[k];
+          return h('div', {class:'tline'}, h('span', {class:'tn'}, ic(it.name, 'sm'), h('span', null, it.name + (it.label ? ' (' + it.label + ')' : '') + ' · ' + money(it.q * it.p))),
+            stepper(it.q, function(){ removeKey(m.id, k); notice = null; save(); }, function(){ it.q = Math.min(9, it.q + 1); notice = null; save(); }, it.name, it.q >= 9 || it.p > rem, 'sm'));
+        }),
+        h('div', {class:'rtot'}, h('span', null, 'Total'), h('span', null, money(trayTotal(m.id)))),
+        h('button', {class:'buy wide', type:'button', onclick:function(){ plan.stall = m.id; give = null; plan.step = 'pay'; go(); }}, 'Pay ' + money(trayTotal(m.id))));
+    });
+  }
+
+  function menuScreen(){
+    var cards = MENUS.map(function(m){
+      return h('div', {class:'stall'},
+        h('div', {class:'qrow'}, h('h3', null, m.name), h('button', {class:'btn', type:'button', onclick:function(){ plan.stall = m.id; plan.step = 'food'; notice = null; go(); }}, 'Go here')),
+        h('div', {style:'font-size:24px;font-family:var(--font-emoji)', 'aria-hidden':'true'}, stallIcons(m).join(' ')),
+        m.groups.map(function(g){
+          return [g.heading ? h('h4', null, g.heading) : null, g.rows.map(function(r){
+            return h('button', {class:'mbtn', type:'button', 'aria-label':r[0] + ', ' + r[1], onclick:function(){ say(spokenName(r[0]) + '. ' + spokenPrice(r[1])); }},
+              h('span', {class:'ln'}, ic(r[0]), h('span', null, r[0])), h('span', {class:'pr'}, r[1])); })];
+        }));
+    });
+    return [h('div', {class:'qrow'}, h('h2', {class:'q'}, 'All the menus'), spk('All the menus. Tap any food to hear its name and price.')),
+      h('p', {class:'sub'}, canSpeak ? 'Tap any food to hear its name and price.' : 'Every stall and its prices.'),
+      h('div', {class:'menus'}, cards),
+      h('p', {class:'note-foot'}, plan.menuText ? 'This menu was set by a grown-up.' : 'Some items and prices may be reviewed in 2027.')];
+  }
+
+  function childView(){
+    var out = [stepsView()];
+    var split = isWide() && (plan.step === 'stall' || plan.step === 'food');
+    var wideOne = isWide() && (plan.step === 'pay' || plan.step === 'done');
+    if (plan.step !== 'pay' && plan.step !== 'menus' && !split && !wideOne) out.push(stripView());
+    var body = plan.step === 'food' ? foodScreen() : plan.step === 'pay' ? payScreen() : plan.step === 'done' ? doneScreen() : plan.step === 'menus' ? menuScreen() : stallScreen();
+    if (split) {
+      out.push(h('div', {class:'cols'}, h('div', {class:'main'}, body),
+        h('aside', {class:'side', 'aria-label':'My money and tray'}, [stripView()].concat(trayPanel()))));
+      return out;
+    }
+    if (wideOne) return out.concat([h('div', {class:'narrow'}, (plan.step === 'done' ? [stripView()] : []).concat(body))]);
+    return out.concat(body);
+  }
+
+  // ---- grown-ups page ----
+  function tips(){
+    return TIPS.map(function(t){
+      var done = !!plan.tips[t[0]];
+      var box = h('button', {class:'box' + (done ? ' on' : ''), type:'button', role:'checkbox', 'aria-checked':String(done), 'aria-label':t[1], onclick:function(){ plan.tips[t[0]] = !done; save(); }});
+      box.innerHTML = CHECK;
+      return h('div', {class:'tip' + (done ? ' done' : '')}, box, h('span', {class:'nm'}, t[1]));
+    });
+  }
+  function menusView(){
+    return MENUS.map(function(s){
+      return h('div', {class:'stall'}, h('h3', null, s.name), s.groups.map(function(g){
+        return [g.heading ? h('h4', null, g.heading) : null, g.rows.map(function(r){
+          return h('div', {class:'mrow'}, h('span', {class:'ln'}, ic(r[0], 'sm'), h('span', null, r[0])), h('span', null, r[1])); })];
+      }));
+    });
+  }
+  var PRESETS = ['Buy one drink and one main dish.', 'Spend less than $3.00.', 'Buy food from two different stalls.', 'Pay with exact money.', 'Find the cheapest food at your favourite stall.'];
+  function challengePanel(){
+    var c = plan.challenge;
+    return h('div', {class:'pcard'}, h('h3', null, 'Challenge for your child'),
+      h('p', {class:'sub'}, 'Shows at the top of her stall screen with a read-aloud button. Pick one or write your own.'),
+      h('div', {class:'btnrow'}, PRESETS.map(function(t){ return h('button', {class:'btn', type:'button', onclick:function(){ var el = document.getElementById('chal-text'); if (el) el.value = t; }}, t); })),
+      h('textarea', {id:'chal-text', class:'ta', rows:'2', 'aria-label':'Challenge text'}, c ? c.text : ''),
+      h('div', {class:'btnrow'},
+        h('button', {class:'btn', type:'button', onclick:function(){
+          var el = document.getElementById('chal-text'), t = el ? el.value.trim() : '';
+          plan.challenge = t ? {text:t, done:false} : null; save(); }}, 'Show to my child'),
+        c ? h('button', {class:'btn', type:'button', onclick:function(){ plan.challenge = null; save(); }}, 'Remove challenge') : null));
+  }
+
+  function downloadText(name, text){
+    try {
+      var blob = new Blob([text], {type:'text/plain;charset=utf-8'}), url = URL.createObjectURL(blob), a = document.createElement('a');
+      a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function(){ URL.revokeObjectURL(url); }, 1000);
+    } catch(e) {}
+  }
+  function resetForMenu(){ plan.trays = {}; plan.stall = ''; plan.step = 'stall'; give = null; notice = null; sheet = null; }
+  function applyMenu(text){
+    var r = parseMenu(text);
+    if (!r.menus.length) {
+      menuMsg = {warn:true, text:'No food found in that text. Start each stall with # and write each food as: name, price.', skipped:r.skipped};
+      render(); return;
+    }
+    MENUS = r.menus; plan.menuText = text.trim(); menuDraft = plan.menuText; resetForMenu();
+    menuMsg = {warn:r.skipped.length > 0, text:'Saved. The canteen now has ' + r.menus.length + (r.menus.length === 1 ? ' stall and ' : ' stalls and ') + countFoods(r.menus) + ' foods.' +
+      (r.skipped.length ? ' These lines could not be read and were left out:' : ''), skipped:r.skipped};
+    save();
+  }
+  function useBuiltIn(){
+    MENUS = DEFAULT_MENUS; plan.menuText = ''; menuDraft = null; resetForMenu();
+    menuMsg = {warn:false, text:'Back to the built-in menu.'};
+    save();
+  }
+  function menuPanel(){
+    var custom = !!plan.menuText, ta = document.getElementById('menu-text');
+    var draft = menuDraft !== null ? menuDraft : (plan.menuText || menuToText(DEFAULT_MENUS));
+    var area = h('textarea', {id:'menu-text', class:'ta', rows:'12', spellcheck:'false', 'aria-label':'Menu text', oninput:function(e){ menuDraft = e.target.value; }}, draft);
+    var file = h('input', {type:'file', id:'menu-file', class:'vh', accept:'.txt,.csv,.md,text/plain,text/csv', onchange:function(e){
+      var f = e.target.files && e.target.files[0]; if (!f) return;
+      if (f.size > 200000) { menuMsg = {warn:true, text:'That file is too big. Use a plain text file under 200 KB.'}; render(); return; }
+      var rd = new FileReader();
+      rd.onload = function(){ menuDraft = String(rd.result || ''); menuMsg = {warn:false, text:'File loaded. Check the text below, then tap "Use this menu".'}; render(); };
+      rd.onerror = function(){ menuMsg = {warn:true, text:'That file could not be read. Try a plain text file.'}; render(); };
+      rd.readAsText(f);
+    }});
+    var msg = menuMsg ? h('div', {class:'msg' + (menuMsg.warn ? ' warn' : ''), role:'status'}, menuMsg.text,
+      menuMsg.skipped && menuMsg.skipped.length ? h('div', {class:'skiplist'}, menuMsg.skipped.slice(0, 8).map(function(k){ return h('div', null, 'Line ' + k.n + ': ' + k.text); }),
+        menuMsg.skipped.length > 8 ? h('div', null, '…and ' + (menuMsg.skipped.length - 8) + ' more') : null) : null) : null;
+    return h('div', {class:'pcard'}, h('h3', null, 'Canteen menu'),
+      h('p', {class:'sub'}, (custom ? 'Using your own menu: ' + MENUS.length + (MENUS.length === 1 ? ' stall, ' : ' stalls, ') + countFoods(MENUS) + ' foods. ' : 'Using the built-in menu. ') +
+        'Edit the text or load a file, then tap "Use this menu". Changing the menu clears any food on the trays. Nothing leaves this device.'),
+      h('details', {class:'how'}, h('summary', null, 'How to write a menu'),
+        h('div', {class:'fmt'}, '# Stall 1: Drinks and fruits\nPacket drinks, 0.70 to 1.00\nYakult, 0.90\nFruits, S 0.70, L 1.20\n\n# Stall 2: Rice\n## Mains\nChicken rice, 2.00\nEgg, 0.60'),
+        h('p', {class:'sub'}, 'A line starting with # begins a stall. A line starting with ## adds a heading inside a stall. Each food is its name, a comma, then the price. Use "0.70 to 1.00" when there are two prices to pick from, and "S 0.70, L 1.20" for small and large. Photos and PDFs cannot be read, so type or paste the text.')),
+      area,
+      h('div', {class:'btnrow'},
+        h('label', {class:'btn upl'}, 'Load a text file', file),
+        h('button', {class:'btn', type:'button', onclick:function(){ var t = document.getElementById('menu-text'); downloadText('canteen-menu.txt', t ? t.value : draft); }}, 'Save text to a file'),
+        h('button', {class:'btn', type:'button', onclick:function(){ var t = document.getElementById('menu-text'); applyMenu(t ? t.value : draft); }}, 'Use this menu'),
+        custom ? h('button', {class:'btn', type:'button', onclick:useBuiltIn}, 'Use the built-in menu') : null),
+      msg);
+  }
+
+  function grownView(){
+    var slots = DEN.slice().reverse().map(function(d){
+      var n = plan.wallet[d] || 0;
+      return h('div', {class:'wslot'}, h('div', {class:'tk'}, denomEl(d)),
+        stepper(n, function(){ plan.wallet[d] = Math.max(0, n - 1); give = null; save(); }, function(){ plan.wallet[d] = Math.min(30, n + 1); give = null; save(); }, denomLabel(d), n >= 30));
+    });
+    var spent = plan.bought.reduce(function(s, b){ return s + b.total; }, 0);
+    var recs = plan.bought.map(function(b){
+      return h('div', {class:'receipt'}, h('h4', null, b.stall),
+        b.items.map(function(i){ return h('div', {class:'rline'}, h('span', null, i.q + ' × ' + i.name + (i.label ? ' (' + i.label + ')' : '')), h('span', null, money(i.q * i.p))); }),
+        h('div', {class:'rline'}, h('b', null, 'Paid ' + money(b.total)), h('span', {class:'muted'}, b.change ? 'Change ' + money(b.change) : 'Exact')));
+    });
+    return [
+      h('div', {class:'pcard'},
+        h('h2', {class:'q'}, 'For grown-ups'),
+        h('p', {class:'sub'}, 'Set the coins and notes in your child\'s wallet. They see these exactly as you set them and can only spend what is here.'),
+        h('div', {class:'wgrid'}, slots),
+        h('div', {class:'rtot'}, h('span', null, 'In the wallet'), h('span', null, money(walletTotal()))),
+        h('div', {class:'btnrow'}, h('button', {class:'btn', type:'button', onclick:function(){ DEN.forEach(function(d){ plan.wallet[d] = 0; }); give = null; save(); }}, 'Empty the wallet'))),
+      menuPanel(),
+      challengePanel(),
+      h('div', {class:'pcard'},
+        h('h3', null, 'Recess so far'),
+        recs.length ? recs : h('div', {class:'empty'}, 'Nothing bought yet.'),
+        recs.length ? h('div', {class:'rtot'}, h('span', null, 'Spent'), h('span', null, money(spent))) : null,
+        h('button', {class:'btn', type:'button', onclick:function(){ plan.trays = {}; plan.bought = []; plan.last = null; plan.step = 'stall'; plan.stall = ''; give = null; notice = null; save(); }}, 'Start a fresh recess (clears trays and the list above)')),
+      h('section', {class:'section'}, h('h2', null, 'Before P1 starts'), h('div', {class:'tips'}, tips())),
+      h('p', {class:'note-foot'}, 'Privacy: the wallet, purchases and menu stay on this device. This page counts visits with GoatCounter, which sends one anonymous page-view note with no cookies and no personal details.')
+    ];
+  }
+
+  // ---- bar and size sheet ----
+  function barRender(){
+    var el = document.getElementById('bar'), vis = false, node = null;
+    if (!gu && !isWide() && plan.step === 'food') {
+      var m = curStall(), t = plan.trays[m.id] || {}, keys = Object.keys(t);
+      if (keys.length) {
+        vis = true;
+        var seen = [], n = 0;
+        keys.forEach(function(k){ n += t[k].q; var i = iconFor(t[k].name); if (seen.indexOf(i) < 0) seen.push(i); });
+        node = h('div', {class:'bar'}, h('div', {class:'bar-in'},
+          h('div', {class:'bar-l'}, h('span', {class:'bar-ics', 'aria-hidden':'true'}, seen.slice(0, 6).join(' ')), h('span', {class:'bar-t'}, 'Tray ' + money(trayTotal(m.id)))),
+          h('button', {class:'buy', type:'button', onclick:function(){ give = null; plan.step = 'pay'; go(); }}, 'Pay')));
+      }
+    }
+    el.replaceChildren.apply(el, node ? [node] : []);
+    document.getElementById('wrap').classList.toggle('hasbar', vis);
+  }
+  function sheetRender(){
+    var el = document.getElementById('sheet'), node = null;
+    if (sheet && !gu) {
+      var rem = remaining(), sized = sheet.opts.some(function(o){ return o.label; });
+      node = h('div', {class:'scrim', onclick:function(e){ if (e.target === e.currentTarget) { sheet = null; render(); } }},
+        h('div', {class:'sheet', role:'dialog', 'aria-label':sheet.name},
+          h('div', {class:'tn', style:'display:flex;align-items:center;gap:10px'}, ic(sheet.name, 'xl'), h('h3', null, sheet.name)),
+          h('div', {class:'lbl'}, sized ? 'Which size?' : 'Which price?'),
+          sheet.opts.map(function(o){
+            var off = o.p > rem;
+            return h('button', {class:'opt', type:'button', disabled:off, onclick:function(){
+              var s = sheet; sheet = null;
+              if (qtyOf(s.stallId, s.itemKey) < 9) addItem(s.stallId, s.itemKey, s.name, o);
+              notice = null; save(); }},
+              h('span', null, o.label || 'This one'), h('span', null, money(o.p)), off ? h('small', null, 'Not enough money') : null);
+          }),
+          h('button', {class:'btn', type:'button', onclick:function(){ sheet = null; render(); }}, 'Close')));
+    }
+    el.replaceChildren.apply(el, node ? [node] : []);
+  }
+
+  function render(){
+    var app = document.getElementById('app'), nodes = gu ? grownView() : childView();
+    app.replaceChildren.apply(app, nodes);
+    var b = document.getElementById('gu-btn');
+    b.textContent = gu ? '← Back to the canteen' : 'Grown-ups';
+    barRender();
+    sheetRender();
+  }
+  if (mq) { if (mq.addEventListener) mq.addEventListener('change', render); else if (mq.addListener) mq.addListener(render); }
+  document.getElementById('gu-btn').addEventListener('click', function(){ gu = !gu; sheet = null; try { window.scrollTo(0, 0); } catch(e) {} render(); });
+  render();
+})();
+</script>
+<script data-goatcounter="https://weeshanlim.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+
+</body></html>
