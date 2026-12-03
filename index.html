@@ -864,7 +864,7 @@ details.allmenus>summary{cursor:pointer;font:600 22px var(--font-display);paddin
 
   function render(){
     var app = document.getElementById('app'), nodes = gu ? grownView() : childView();
-    app.replaceChildren.apply(app, nodes);
+    app.replaceChildren.apply(app, nodes.filter(function(n){ return n; }));
     var b = document.getElementById('gu-btn');
     b.textContent = gu ? '← Back to the canteen' : 'Grown-ups';
     barRender();
