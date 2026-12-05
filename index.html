@@ -146,6 +146,8 @@ details.how>summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;
 .buy.wide{width:100%}
 .buy:disabled{opacity:.4}
 .btn{border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:6px 14px;font-weight:600;min-height:48px}
+.lbtn{display:inline-flex;align-items:center;color:inherit;text-decoration:none}
+.steps-list{margin:6px 0;padding-left:22px}
 
 /* pay */
 .tline{display:flex;align-items:center;gap:10px;justify-content:space-between;border-top:1px solid var(--line);padding-top:10px}
@@ -804,6 +806,72 @@ details.allmenus>summary{cursor:pointer;font:600 22px var(--font-display);paddin
       msg);
   }
 
+  // ---- share with another parent, and add to home screen ----
+  var APP_URL = 'https://wakawakun.github.io/canteen-buddy/';
+  var SHARE_TEXT = 'Canteen Buddy is a free app for kids starting Primary 1. They practise picking food at the school canteen, paying with coins and waiting for change.';
+  var shareState = '', installState = '', installPrompt = null;
+  var isStandalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+  var isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  // GoatCounter events: anonymous counts only, so the maker can see whether these buttons get used
+  function track(name){ try { if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({path:name, title:name, event:true}); } catch(e) {} }
+  window.addEventListener('beforeinstallprompt', function(e){ e.preventDefault(); installPrompt = e; if (gu) render(); });
+  window.addEventListener('appinstalled', function(){ installPrompt = null; installState = 'done'; track('install-done'); if (gu) render(); });
+  if (isStandalone) window.addEventListener('load', function(){ setTimeout(function(){ track('opened-from-home-screen'); }, 1500); });
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+    window.addEventListener('load', function(){ navigator.serviceWorker.register('sw.js').catch(function(){}); });
+  }
+  function shareApp(){
+    track('share-tap');
+    if (navigator.share) {
+      navigator.share({title:'Canteen Buddy', text:SHARE_TEXT, url:APP_URL})
+        .then(function(){ track('share-done'); })
+        .catch(function(err){ if (!err || err.name !== 'AbortError') { shareState = 'menu'; render(); } });
+      return;
+    }
+    shareState = shareState === 'menu' ? '' : 'menu'; render();
+  }
+  function copyLink(){
+    track('share-copy');
+    var done = function(){ shareState = 'copied'; render(); }, fail = function(){ shareState = 'nocopy'; render(); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(APP_URL).then(done, fail);
+    else fail();
+  }
+  function installApp(){
+    track('install-tap');
+    if (installPrompt) {
+      var p = installPrompt; installPrompt = null;
+      p.prompt();
+      (p.userChoice || Promise.resolve({})).then(function(c){ if (c && c.outcome === 'accepted') { installState = 'done'; track('install-accepted'); } render(); });
+      return;
+    }
+    installState = installState === 'help' ? '' : 'help'; render();
+  }
+  function installHelp(){
+    if (isIOS) return [h('p', {class:'sub'}, 'On iPhone or iPad:'),
+      h('ol', {class:'steps-list'},
+        h('li', null, 'Open this page in Safari.'),
+        h('li', null, 'Tap the Share button (a square with an arrow pointing up). On newer iPhones it is inside the ··· menu.'),
+        h('li', null, 'Scroll down and tap "Add to Home Screen", then "Add".')),
+      h('p', {class:'sub'}, 'The home screen app keeps its own wallet, so set the coins again after you open it.')];
+    return [h('p', {class:'sub'}, 'Open your browser\'s menu (⋮ or ···) and choose "Add to Home screen" or "Install app". On a computer, look for the install icon at the right end of the address bar.')];
+  }
+  function sharePanel(){
+    var showInstall = !isStandalone && installState !== 'done';
+    var note = shareState === 'copied' ? h('div', {class:'msg', role:'status'}, 'Link copied. Paste it into a chat with another parent.')
+      : shareState === 'nocopy' ? h('div', {class:'msg warn', role:'status'}, 'Copy this link: ' + APP_URL) : null;
+    return h('div', {class:'pcard'}, h('h3', null, 'Share and keep handy'),
+      h('p', {class:'sub'}, 'Know a parent with a child starting Primary 1? Send them Canteen Buddy. You can also put it on your home screen so it opens like an app.'),
+      h('div', {class:'btnrow'},
+        h('button', {class:'btn', type:'button', onclick:shareApp, 'aria-expanded':navigator.share ? null : String(shareState !== '')}, 'Share with another parent'),
+        showInstall ? h('button', {class:'btn', type:'button', onclick:installApp, 'aria-expanded':installPrompt ? null : String(installState === 'help')}, 'Add to home screen') : null),
+      shareState ? h('div', {class:'btnrow'},
+        h('a', {class:'btn lbtn', href:'https://wa.me/?text=' + encodeURIComponent(SHARE_TEXT + ' ' + APP_URL), target:'_blank', rel:'noopener', onclick:function(){ track('share-whatsapp'); }}, 'Send on WhatsApp'),
+        h('button', {class:'btn', type:'button', onclick:copyLink}, 'Copy link')) : null,
+      note,
+      showInstall && installState === 'help' ? h('div', {class:'msg', role:'status'}, installHelp()) : null,
+      installState === 'done' && !isStandalone ? h('div', {class:'msg', role:'status'}, 'Added. Look for Canteen Buddy on your home screen.') : null);
+  }
+
   // ---- suggestions: sent to a Google Form owned by the app's maker ----
   var SUGGEST = {form:'1FAIpQLSdmVBSpPXpjH3jjnNYDEDQit3fTeZ1644XlnLW4WNUhbz-duA', entry:'entry.2051648136'};   // form id from the form link, and entry id such as entry.123456789
   var sugDraft = '', sugState = '';
@@ -857,8 +925,9 @@ details.allmenus>summary{cursor:pointer;font:600 22px var(--font-display);paddin
         recs.length ? h('div', {class:'rtot'}, h('span', null, 'Spent'), h('span', null, money(spent))) : null,
         h('button', {class:'btn', type:'button', onclick:function(){ plan.trays = {}; plan.bought = []; plan.last = null; plan.step = 'stall'; plan.stall = ''; give = null; notice = null; save(); }}, 'Start a fresh recess (clears trays and the list above)')),
       h('section', {class:'section'}, h('h2', null, 'Before P1 starts'), h('div', {class:'tips'}, tips())),
+      sharePanel(),
       suggestPanel(),
-      h('p', {class:'note-foot'}, 'Privacy: the wallet, purchases and menu stay on this device. This page counts visits with GoatCounter, which sends one anonymous page-view note with no cookies and no personal details.' + (SUGGEST.form ? ' If you send a suggestion, only the text you type is sent, to the maker through Google Forms.' : ''))
+      h('p', {class:'note-foot'}, 'Privacy: the wallet, purchases and menu stay on this device. This page counts visits with GoatCounter, which sends anonymous counts of page views and of taps on the share and home screen buttons, with no cookies and no personal details.' + (SUGGEST.form ? ' If you send a suggestion, only the text you type is sent, to the maker through Google Forms.' : ''))
     ];
   }
 
