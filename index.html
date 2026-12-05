@@ -604,7 +604,7 @@ details.allmenus>summary{cursor:pointer;font:600 22px var(--font-display);paddin
 
   function payScreen(){
     var m = curStall(), t = plan.trays[m.id] || {}, keys = Object.keys(t), bill = trayTotal(m.id), rem = remaining();
-    if (give === null) give = suggest(bill) || {};
+    if (give === null) give = {};
     DEN.forEach(function(d){ if ((give[d] || 0) > (plan.wallet[d] || 0)) give[d] = plan.wallet[d] || 0; });
     var gt = sumPieces(give), diff = gt - bill, enough = bill > 0 && gt >= bill;
 
@@ -628,7 +628,7 @@ details.allmenus>summary{cursor:pointer;font:600 22px var(--font-display);paddin
 
     var box;
     if (bill > walletTotal()) box = h('div', {class:'sumbox short'}, h('div', null, 'You do not have enough money for this tray.'), h('div', null, 'Take something off the tray.'));
-    else if (!enough) box = h('div', {class:'sumbox short'}, h('div', null, 'Give a little more'), h('div', {class:'big'}, 'Need ' + money(bill - gt) + ' more'));
+    else if (!enough) box = h('div', {class:'sumbox short'}, h('div', null, gt === 0 ? 'Tap your money to give it' : 'Give a little more'), h('div', {class:'big'}, 'Need ' + money(bill - gt) + ' more'));
     else if (diff === 0) box = h('div', {class:'sumbox ok'}, h('div', null, 'Exact money'), h('div', {class:'big'}, 'No change'));
     else box = h('div', {class:'sumbox ok'}, h('div', null, 'Wait for your change'), h('div', {class:'big'}, money(diff)), h('div', {class:'pcs'}, piecesRow(makeChange(diff))));
 
@@ -637,7 +637,7 @@ details.allmenus>summary{cursor:pointer;font:600 22px var(--font-display);paddin
       h('div', {class:'pcard'}, h('h3', null, 'My tray · ' + stallNo(m)), lines,
         h('div', {class:'rtot'}, h('span', null, 'Pay'), h('span', null, money(bill)))),
       h('div', {class:'pcard'}, h('div', {class:'qrow'}, h('h3', null, 'Give the stall your money'),
-          spk('You pay ' + spokenPrice(money(bill)) + '. You give ' + spokenPrice(money(gt)) + '. ' + (!enough ? 'Give a little more.' : diff === 0 ? 'That is the exact money.' : 'Wait for your change of ' + spokenPrice(money(diff)) + '.'))),
+          spk('You pay ' + spokenPrice(money(bill)) + '. ' + (gt === 0 ? 'Tap the money in your wallet to give it to the stall.' : 'You give ' + spokenPrice(money(gt)) + '. ' + (!enough ? 'Give a little more.' : diff === 0 ? 'That is the exact money.' : 'Wait for your change of ' + spokenPrice(money(diff)) + '.')))),
         h('p', {class:'sub'}, 'Tap money in your wallet to hand it over. Tap money in the tray to take it back.'),
         h('div', {class:'lbl'}, 'In my wallet'),
         mine.length ? h('div', {class:'pcs'}, mine) : h('div', {class:'empty'}, 'Nothing left in your wallet.'),
@@ -645,7 +645,7 @@ details.allmenus>summary{cursor:pointer;font:600 22px var(--font-display);paddin
         given.length ? h('div', {class:'pcs'}, given) : h('div', {class:'empty'}, 'You have not given any money yet.'),
         box,
         h('button', {class:'buy wide', type:'button', disabled:!enough || bill > walletTotal(), onclick:function(){ doPay(m); }}, enough ? 'Pay ' + money(bill) : 'Pay'),
-        h('button', {class:'btn', type:'button', onclick:function(){ give = null; render(); }}, 'Pick the money for me'))
+        h('button', {class:'btn', type:'button', onclick:function(){ give = gt === 0 && bill <= walletTotal() ? (suggest(bill) || {}) : {}; render(); }}, gt === 0 ? 'Help me pick' : 'Take it all back'))
     ];
   }
 
